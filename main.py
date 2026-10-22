@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException
 
 from data import find_course, get_all_courses
-from models import Course
+from models import Course, Enrollment, EnrollmentIn
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Course Catalog API")
@@ -47,3 +47,41 @@ def get_course(course_id: str):
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found")
     return course
+
+
+@app.post("/courses/{course_id}/like", response_model=Course)
+def like_course(course_id: str):
+    course = find_course(course_id)
+    
+    if course is None:
+        raise HTTPException(status_code=404, detail="Course not found")
+        
+    course.likes += 1
+    
+    return course
+
+
+ENROLLMENTS: list[Enrollment] = []   # An in-memory "database" on the server[cite: 11]
+
+
+@app.post("/enrollments", response_model=Enrollment, status_code=201)
+def create_enrollment(data: EnrollmentIn):
+    # Check if the course exists using find_course
+    course = find_course(data.course_id)
+    if course is None:
+        raise HTTPException(status_code=404, detail="Course not found")
+    
+    # Create the enrollment record with an auto-assigned id
+    new_enrollment = Enrollment(
+        id=len(ENROLLMENTS) + 1,
+        course_id=data.course_id,
+        student_name=data.student_name
+    )
+    
+    ENROLLMENTS.append(new_enrollment)
+    return new_enrollment
+
+
+@app.get("/enrollments", response_model=list[Enrollment])
+def list_enrollments():
+    return ENROLLMENTS
