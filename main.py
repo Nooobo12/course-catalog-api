@@ -2,9 +2,16 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from data import find_course, get_all_courses
 from models import Course
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Course Catalog API")
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def read_root():
