@@ -54,3 +54,57 @@ All requests were run through `/docs` (Try it out) and in the browser.
 | `/courses?page=3&page_size=2` | `databases-postgresql`, `api-design`                                                                                                            |
 | `/courses?page=4&page_size=2` | `[]` (empty list)                                                                                                                               |
 | `/docs`                       | exactly three routes: `GET /`, `GET /courses`, `GET /courses/{course_id}`; the `Course` model is listed under Schemas                           |
+
+## What Changed
+
+### 1. CORS Middleware Configuration
+
+- **Allowed Origin:** `http://localhost:3000`
+- **Why it's needed:** Browsers enforce the Same-Origin Policy, which blocks web applications running on one origin (the Next.js frontend at port 3000) from communicating with a server on a different port or domain (the FastAPI backend at port 8000) unless explicitly allowed. Adding `CORSMiddleware` permits secure communication between the two local servers.
+
+### 2. CamelCase JSON Serialization
+
+- **Implementation:** Configured a custom base model (`CamelModel`) that automatically serializes Python's `snake_case` field names (e.g., `is_elective`, `course_id`) into JavaScript-friendly `camelCase` keys (`isElective`, `courseId`). This ensures seamless type compatibility between the FastAPI backend and TypeScript frontend.
+
+### 3. New API Routes & Example Responses
+
+- **`POST /courses/{id}/like`**
+  - _Description:_ Increments the like counter for a specific course and returns the updated course object.
+  - _Example Response:_
+    ```json
+    {
+      "id": "ai-integration",
+      "title": "AI Integration",
+      "description": "Advanced workflows with modern LLMs and APIs.",
+      "credits": 5,
+      "isElective": true,
+      "likes": 14
+    }
+    ```
+
+- **`POST /enrollments`**
+  - _Description:_ Registers a student enrollment for a given course ID and student name.
+  - _Example Response:_
+    ```json
+    {
+      "id": 1,
+      "courseId": "ai-integration",
+      "studentName": "Zhanat Koldas"
+    }
+    ```
+
+- **`GET /courses` (with query filtering)**
+  - _Description:_ Fetches all courses, supporting dynamic query parameters like `?is_elective=true`.
+  - _Example Response:_
+    ```json
+    [
+      {
+        "id": "ai-integration",
+        "title": "AI Integration",
+        "description": "Advanced workflows with modern LLMs and APIs.",
+        "credits": 5,
+        "isElective": true,
+        "likes": 14
+      }
+    ]
+    ```
