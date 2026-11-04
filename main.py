@@ -4,6 +4,8 @@ from data import find_course, get_all_courses
 from models import Course, Enrollment, EnrollmentIn
 from fastapi.middleware.cors import CORSMiddleware
 
+import time
+
 app = FastAPI(title="Course Catalog API")
 
 app.add_middleware(
@@ -85,3 +87,9 @@ def create_enrollment(data: EnrollmentIn):
 @app.get("/enrollments", response_model=list[Enrollment])
 def list_enrollments():
     return ENROLLMENTS
+
+
+@app.get("/courses/{course_id}", response_model=Course)
+def get_course(course_id: str):
+    time.sleep(1)                # temporary: imitates a slow backend
+    ...                          # the rest of the function is unchanged
