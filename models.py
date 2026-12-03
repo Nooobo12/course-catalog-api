@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -34,7 +36,7 @@ class Course(Base):
 class Student(Base):
     __tablename__ = "students"
     __table_args__ = (
-        CheckConstraint("length(name) >= 2", name="name"),
+        CheckConstraint("char_length(name) >= 2", name="name"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -53,13 +55,11 @@ class Enrollment(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    course_id: Mapped[str] = mapped_column(
-        ForeignKey("courses.id", ondelete="RESTRICT")
-    )
+    course_id: Mapped[str] = mapped_column(ForeignKey("courses.id", ondelete="RESTRICT"))
     student_id: Mapped[int] = mapped_column(
         ForeignKey("students.id", ondelete="CASCADE"), index=True
     )
-    enrolled_at: Mapped[str] = mapped_column(server_default=func.now())
+    enrolled_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     course: Mapped["Course"] = relationship(back_populates="enrollments")
     student: Mapped["Student"] = relationship(back_populates="enrollments")
