@@ -6,6 +6,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import problem
+import services
 from db import get_db
 from models import Course, Enrollment, Student
 from schemas import (
@@ -19,6 +21,7 @@ from schemas import (
 )
 
 app = FastAPI(title="Course Catalog API")
+problem.install(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -83,45 +86,23 @@ def list_courses(
 def get_course(course_id: str, db: SessionDep):
     course = db.get(Course, course_id)
     if course is None:
-        raise HTTPException(status_code=404, detail="Course not found")
+        raise services.ServiceError("COURSE_NOT_FOUND", "Course not found")
     return course
 
 
 @app.post("/courses/{course_id}/like", response_model=CourseOut)
 def like_course(course_id: str, db: SessionDep):
-    stmt = (
-        update(Course)
-        .where(Course.id == course_id)
-        .values(likes=Course.likes + 1)
-        .returning(Course)
-    )
-    course = db.scalars(stmt).one_or_none()
-    if course is None:
-        raise HTTPException(status_code=404, detail="Course not found")
-    db.commit()
-    return course
+    return services.like_course(db, course_id)
 
 
 @app.post("/students", response_model=StudentOut, status_code=201)
 def create_student(data: StudentIn, db: SessionDep):
-    student = Student(name=data.name, email=data.email)
-    db.add(student)
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        raise_http_error(exc)
-    return student
+    return services.create_student(db, data.name, data.email)
 
 
 @app.post("/enrollments", response_model=EnrollmentOut, status_code=201)
 def create_enrollment(data: EnrollmentIn, db: SessionDep):
-    enrollment = Enrollment(course_id=data.course_id, student_id=data.student_id)
-    db.add(enrollment)
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        raise_http_error(exc)
-    return enrollment
+    return services.enroll(db, data.course_id, data.student_id)
 
 
 @app.get("/enrollments", response_model=list[EnrollmentDetail])
