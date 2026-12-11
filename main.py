@@ -1,9 +1,8 @@
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import counter
@@ -37,28 +36,25 @@ SessionDep = Annotated[Session, Depends(get_db)]
 
 app.include_router(graphql_app, prefix="/graphql")
 
-# Constraint name -> API response. The names come from naming_convention in db.py.
-CONSTRAINT_ERRORS = {
-    "students_email_key": (409, "Student with this email already exists"),
-    "enrollments_course_id_student_id_key": (
-        409,
-        "Student is already enrolled in this course",
-    ),
-    "enrollments_course_id_fkey": (404, "Course not found"),
-    "enrollments_student_id_fkey": (404, "Student not found"),
-}
-
-
-def raise_http_error(exc: IntegrityError):
-    constraint_name = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-    if constraint_name in CONSTRAINT_ERRORS:
-        status_code, detail = CONSTRAINT_ERRORS[constraint_name]
-        raise HTTPException(status_code=status_code, detail=detail)
-    raise exc
-
 
 def pagination(page: int = 1, page_size: int = 20):
     return {"offset": (page - 1) * page_size, "limit": page_size}
+
+
+def enrollment_details():
+    return (
+        select(
+            Enrollment.id,
+            Enrollment.course_id,
+            Course.title.label("course_title"),
+            Enrollment.student_id,
+            Student.name.label("student_name"),
+            Enrollment.enrolled_at,
+        )
+        .join(Enrollment.course)
+        .join(Enrollment.student)
+        .order_by(Enrollment.id)
+    )
 
 
 @app.get("/")
@@ -105,6 +101,20 @@ def create_student(data: StudentIn, db: SessionDep):
     return services.create_student(db, data.name, data.email)
 
 
+@app.get("/students/{student_id}", response_model=StudentOut)
+def get_student(student_id: int, db: SessionDep):
+    student = db.get(Student, student_id)
+    if student is None:
+        raise services.ServiceError("STUDENT_NOT_FOUND", "Student not found")
+    return student
+
+
+@app.get("/students/{student_id}/enrollments", response_model=list[EnrollmentDetail])
+def list_student_enrollments(student_id: int, db: SessionDep):
+    stmt = enrollment_details().where(Enrollment.student_id == student_id)
+    return db.execute(stmt).all()
+
+
 @app.post("/enrollments", response_model=EnrollmentOut, status_code=201)
 def create_enrollment(data: EnrollmentIn, db: SessionDep):
     return services.enroll(db, data.course_id, data.student_id)
@@ -112,20 +122,7 @@ def create_enrollment(data: EnrollmentIn, db: SessionDep):
 
 @app.get("/enrollments", response_model=list[EnrollmentDetail])
 def list_enrollments(db: SessionDep):
-    stmt = (
-        select(
-            Enrollment.id,
-            Enrollment.course_id,
-            Course.title.label("course_title"),
-            Enrollment.student_id,
-            Student.name.label("student_name"),
-            Enrollment.enrolled_at,
-        )
-        .join(Enrollment.course)
-        .join(Enrollment.student)
-        .order_by(Enrollment.id)
-    )
-    return db.execute(stmt).all()
+    return db.execute(enrollment_details()).all()
 
 
 @app.get("/stats/courses", response_model=list[CourseStats])
